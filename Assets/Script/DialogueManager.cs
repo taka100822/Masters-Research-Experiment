@@ -76,6 +76,12 @@ public class DialogueManager : MonoBehaviour
 
     private GameState currentState = GameState.FreeMove;
 
+    // チュートリアルの最後（6）で止めたか。止めていても設定パネルだけは開ける（README 2.4）
+    private bool tutorialEndLocked;
+
+    // 設定パネルを開いているか（チュートリアルの最後で、開いている間はEnterで進ませない）
+    public bool InSettings => currentState == GameState.InSettings;
+
     private int currentNodeId;
     private DialogueDatabase.Node currentNode;
 
@@ -121,8 +127,14 @@ public class DialogueManager : MonoBehaviour
         if (questCompletePanel != null)
             questCompletePanel.SetActive(false);
 
+        // チュートリアルの音量・視点の速さを本番へ引き継ぐ。チュートリアルは毎回初期値から（README 1.4・2.4）
+        if (TutorialGuide.Active)
+            SettingsCarryOver.Clear();
+        else
+            SettingsCarryOver.ApplyAndClear();
+
         dialogueDatabase = FindAnyObjectByType<DialogueDatabase>();
-        chatGPT = GameManager.Instance.GetComponent<ChatGPTClient>();
+        chatGPT =GameManager.Instance.GetComponent<ChatGPTClient>();
 
         // 空欄（空白だけ）の間は送信できない（README 3.3）
         inputField.onValueChanged.AddListener(_ => UpdateSendButton());
@@ -254,6 +266,12 @@ public class DialogueManager : MonoBehaviour
 
             case GameState.Intro:
                 HandleIntroInput();
+                break;
+
+            case GameState.Ended:
+                // チュートリアルの最後だけは設定パネルを開ける（README 2.4）
+                if (tutorialEndLocked && settingsPanel != null && Keyboard.current.qKey.wasPressedThisFrame)
+                    OpenSettings();
                 break;
         }
     }
@@ -877,10 +895,11 @@ public class DialogueManager : MonoBehaviour
         ExperimentLogger.EndSessionNow("time_up");
     }
 
-    // チュートリアルの最後（「準備ができたら Enter」）。話しかけ・移動・設定パネルを止める（README 2.4）
+    // チュートリアルの最後（「準備ができたら Enter」）。話しかけ・移動を止める。設定パネルは開ける（README 2.4）
     public void LockForTutorialEnd()
     {
         currentState = GameState.Ended;
+        tutorialEndLocked = true;
 
         talkHint.SetActive(false);
         StopPlayer();
@@ -952,7 +971,16 @@ public class DialogueManager : MonoBehaviour
         ResetPlayerInputs();
         SetTypingMode(false); // 移動再開・カーソル非表示
 
-        currentState = GameState.FreeMove;
+        if (tutorialEndLocked)
+        {
+            // チュートリアルの最後で開いたときは、動けない状態に戻す（README 2.4）
+            StopPlayer();
+            currentState = GameState.Ended;
+        }
+        else
+        {
+            currentState = GameState.FreeMove;
+        }
         TutorialGuide.Instance?.OnSettingsClosed();
     }
 

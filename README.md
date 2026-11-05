@@ -71,6 +71,7 @@
 * 2つの話題セットの対応は[`docs/topic-sets.md`](docs/topic-sets.md)、会話の型の統一は5.3
 * ミニマップ・NPCの名前表示・残り時間・説明画面の文は、両条件・両セットで同じように出る
 * 音量・視点感度は**保存せず、起動するたびに初期値に戻す**（前の参加者の設定が次の参加者に引き継がれないように）
+  * 例外：**チュートリアルの終わりの値だけは、そのすぐ後の本番へ引き継ぐ**（本番の前に音量を合わせておけるように。2.4）。チュートリアルは毎回初期値から始まるので、前の参加者・前の回の値は残らない
 
 ## 1.5 研究データの再現性
 
@@ -206,8 +207,16 @@ MainScene：説明画面（3.7）→ Enter → 本番3分
 * 順番どおりにしか進まない
 * **1を終えるまで、誰とも話しかけられない**。ケビンまで12mあり、歩けば3mは必ず超えるが、走らずに着くと1が終わらないまま話せてしまうため。1の間に案内役に近づくと、話しかけ案内の札（3.3）は`先に [Shift] で走ってみましょう`を出し、Enterを押しても会話は始まらない（`[Shift]`は札と同じ色）。1の「できました！」が出ている1秒の間もまだ話せない。簡易版は1が無いので、最初から話せる。ログには何も書かない
 * **クリスは4の札が出るまで話しかけられない**。2・3の間にクリスに近づくと、話しかけ案内の札（3.3）は`[Enter] 旅人クリスと話す`の代わりに`先に案内人ケビンと話しましょう`を出し、Enterを押しても会話は始まらない（ケビンの名前は頭上の名前と同じ）。頭上の吹き出し・名前・地図の白い丸はそのまま。4・5の間は普通に話せる。簡易版はクリスの番が来ないので、最後まで話せない。ログには何も書かない。実装は`TutorialGuide.CanTalkTo`・`TalkBlockedHint`（[`docs/history.md`](docs/history.md#2026-10-30-クリスに先に話しかけられないようにする)）
-* 6を出したら、移動・話しかけ・設定パネルを止める（`DialogueManager.LockForTutorialEnd`）。Enterは札が出た次のフレームから受け付ける
-* 音量・視点の速さはシーンごとに初期値に戻るので、チュートリアルで変えても本番には引き継がれない（1.4）
+* 6を出したら、移動・話しかけを止める（`DialogueManager.LockForTutorialEnd`）。Enterは札が出た次のフレームから受け付ける
+  * **設定パネルは6の間も開ける**（`Q`）。開き方・閉じ方・見た目・ログ（`settings_open`／`settings_close`）は探索中と同じ（3.8）。閉じたら移動・話しかけは止まったままの6の状態に戻る（「初期位置に戻る」を押したときも同じ。位置は戻る）
+  * 設定パネルを開いている間はEnterでMainSceneへ進まない（閉じてからEnter）
+  * 6の札の文は変えない（設定パネルは5で練習済み。2回目の簡易版も1回目で覚えている）
+  * **実装**：`LockForTutorialEnd`で`tutorialEndLocked`を立て、`GameState.Ended`のままでも`tutorialEndLocked`のときだけ`Q`で`OpenSettings`を呼ぶ。`CloseSettings`は`tutorialEndLocked`なら`FreeMove`ではなく`Ended`に戻し、プレイヤーは止めたまま（カーソルは隠す）。`TutorialGuide`は`DialogueManager.InSettings`の間はEnterを受け付けない
+* **音量・視点の速さは本番へ引き継ぐ**（1.4）。6でEnterを押したときの値（BGM・効果音・視点の速さ）を、続くMainSceneの初期値にする。6に限らず、チュートリアル中に変えた値はそのまま本番に持ち越される
+  * チュートリアル（TutorialScene）は毎回初期値（80%・80%・1.0）から始める。1回目の本番の値は2回目のチュートリアルに持ち越さない（2回目も6で合わせ直せる）
+  * 引き継ぐのはチュートリアル→本番の1回だけ。開発者用コマンド（2.5）でタイトルへ戻ったときや、エディタでMainSceneを直接Playしたときは初期値
+  * 本番で使った初期値は`explore_start`の`detail`に残す（6.4）
+  * **実装**：staticな`SettingsCarryOver`（`BGMVolume`・`SEVolume`・`Sensitivity`。値が無いことも持てる）。`TutorialGuide.Finish`がMainSceneへ移る前に今の値を入れる。`DialogueManager.Start`が、TutorialSceneでは中身を消し、MainSceneでは中身があれば`AudioVolumeSettings.SetVolume`・`LookSensitivitySettings.SetSensitivity`で反映してから消す。TitleSceneには`DialogueManager`が無いので触らない
 
 **会話データとプロンプト**
 
@@ -944,7 +953,7 @@ id, text, nextId, choiceA, choiceA_next, choiceB, choiceB_next, allowInput, acti
 | event_type | いつ | 主な記録内容 |
 |---|---|---|
 | `session_start` | MainSceneの開始時 | `detail`にアプリのバージョン・Unityバージョン・AIモデル名・プラットフォーム・何回目のプレイか（`round=1`／`2`。2.5）・どのビルドか（`build=`・`built=`。下の「ビルドの記録」）（参加者ID・条件・話題セットは全行の列に入る） |
-| `explore_start` | 説明画面を閉じて探索を始めた（3分の数え始め） | `detail`に制限時間（`duration=180`） |
+| `explore_start` | 説明画面を閉じて探索を始めた（3分の数え始め） | `detail`に制限時間と、その時点の音量・感度（`duration=180;bgm=0.60;se=0.80;sensitivity=1.0`。チュートリアルから引き継いだ値。2.4） |
 | `dialogue_start` | NPCに話しかけた | NPC ID・開始ノードID（いつも0） |
 | `npc_line` | NPCのセリフが表示された | NPC ID・ノードID・セリフ |
 | `topic_heard` | 話題を聞いた（`topic:`のノードを表示した） | NPC ID・ノードID・`detail`に話題番号（`topic`）、それまでに聞いた話題の数（`topics_heard`、同じ話題を2回聞いても1つ）、話しかけたNPCの人数（`npcs_talked`） |
@@ -1245,6 +1254,7 @@ SEごとの音量の差（足音が大きすぎる、時間切れの音が小さ
 | `AudioVolumeSettings`／`VolumeChannel`／`SEVolumeTable` | BGM・SE音量、SEごとの標準音量（7.4.1） |
 | `UIClickSound`／`NoClickSound` | ボタンのクリック音と、それを鳴らさないボタンの目印（7.4.2） |
 | `LookSensitivitySettings` | 視点感度 |
+| `SettingsCarryOver`（static） | チュートリアルの終わりの音量・視点感度を本番へ引き継ぐ（2.4） |
 | `ExperimentLogger` | 実験ログ（6章） |
 | `GameState`（enum） | 4.1 |
 | `SceneBuildTools`（エディタ用） | メニュー「Tools/研究用」：水の壁を作り直す・ミニマップの地図を撮り直す |

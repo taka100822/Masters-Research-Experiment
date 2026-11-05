@@ -122,7 +122,9 @@ public class TutorialGuide : MonoBehaviour
             if (walked >= walkDistance && ran >= runDistance)
                 Complete();
         }
-        else if (step == LastStep && waitingForStart && Keyboard.current.enterKey.wasPressedThisFrame)
+        // 設定パネルを開いている間はEnterで進まない（README 2.4）
+        else if (step == LastStep && waitingForStart && Keyboard.current.enterKey.wasPressedThisFrame
+                 && (dialogueManager == null || !dialogueManager.InSettings))
         {
             Finish();
         }
@@ -284,6 +286,9 @@ public class TutorialGuide : MonoBehaviour
 
         ExperimentLogger.Log("tutorial_end");
         ExperimentLogger.EndSessionNow("tutorial_end");
+
+        // 音量・視点の速さを本番へ引き継ぐ（README 2.4）
+        SettingsCarryOver.Store();
 
         SceneManager.LoadScene(TitleMenuUI.MainSceneName);
     }

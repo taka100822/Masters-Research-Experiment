@@ -499,6 +499,8 @@ public class ExperimentLogger : MonoBehaviour
 
             case "explore_start":
                 exploreStartTime = PlayTime;
+                // 本番で使った音量・感度（チュートリアルから引き継いだ値。README 2.4・6.4）
+                detail = Append(detail, CurrentSettingsDetail());
                 break;
 
             case "topic_heard":
