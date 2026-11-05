@@ -24,6 +24,8 @@ public class MinimapUI : MonoBehaviour
     [SerializeField] private float npcIconSize = 10f;
     [SerializeField] private float clientIconSize = 14f;
     [SerializeField] private Color npcIconColor = Color.white;
+    [SerializeField] private float npcOutlineWidth = 2f;
+    [SerializeField] private Color npcOutlineColor = new Color(0.15f, 0.15f, 0.15f, 1f);
     [SerializeField] private float edgeMargin = 8f;
 
     private Transform player;
@@ -47,18 +49,11 @@ public class MinimapUI : MonoBehaviour
         {
             bool isClient = npc.IsQuestClient();
 
-            var go = new GameObject("Icon_" + npc.name, typeof(RectTransform));
-            go.layer = gameObject.layer;
-            go.transform.SetParent(viewport, false);
-
-            var image = go.AddComponent<Image>();
-            image.sprite = npcIconSprite;
-            image.color = isClient ? npc.ClientColor : npcIconColor;
-            image.raycastTarget = false;
-
-            var rt = (RectTransform)go.transform;
             float size = isClient ? clientIconSize : npcIconSize;
-            rt.sizeDelta = new Vector2(size, size);
+
+            // 縁取り：一回り大きい黒っぽい丸を後ろに敷く（README 3.6）
+            var rt = CreateCircle("Icon_" + npc.name, viewport, size + npcOutlineWidth * 2f, npcOutlineColor);
+            CreateCircle("Fill", rt, size, isClient ? npc.ClientColor : npcIconColor);
 
             npcIcons.Add(new NpcIcon { npc = npc.transform, icon = rt, isClient = isClient });
         }
@@ -67,6 +62,22 @@ public class MinimapUI : MonoBehaviour
         foreach (var n in npcIcons)
             if (n.isClient) n.icon.SetAsLastSibling();
         playerIcon.SetAsLastSibling();
+    }
+
+    private RectTransform CreateCircle(string name, Transform parent, float size, Color color)
+    {
+        var go = new GameObject(name, typeof(RectTransform));
+        go.layer = gameObject.layer;
+        go.transform.SetParent(parent, false);
+
+        var image = go.AddComponent<Image>();
+        image.sprite = npcIconSprite;
+        image.color = color;
+        image.raycastTarget = false;
+
+        var rt = (RectTransform)go.transform;
+        rt.sizeDelta = new Vector2(size, size);
+        return rt;
     }
 
     private void LateUpdate()
