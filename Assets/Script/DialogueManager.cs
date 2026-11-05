@@ -921,10 +921,14 @@ public class DialogueManager : MonoBehaviour
     }
 
     // プレイヤーを止める。enabled=falseだけだと走りモーションと足音が続くため、速度も0にする
+    // CharacterController.velocityも0にしておかないと、操作に戻った直後に前へ滑る（README 4.1）
     private void StopPlayer()
     {
         if (playerController.enabled)
+        {
             playerController.StopMotion();
+            playerController.GetComponent<CharacterController>().Move(Vector3.zero);
+        }
 
         playerController.enabled = false;
     }

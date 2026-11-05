@@ -635,7 +635,7 @@ TextMeshProは日本語を1文字ごとにどこでも折り返すので、そ�
 | `Ended` | 時間切れ後のアンケート画面・おわりの画面。操作不可（ボタンだけ押せる） |
 | `InSettings` | 設定パネル表示中。時間停止 |
 
-プレイヤーを止めるときは必ず`DialogueManager.StopPlayer()`を通す。`ThirdPersonController`を無効にするだけでは、走りながら話しかけたときに走りモーションと足音（アニメーションイベント）が続いてしまうため、速度を0にする`StopMotion()`も呼ぶ（7.3）。
+プレイヤーを止めるときは必ず`DialogueManager.StopPlayer()`を通す。`ThirdPersonController`を無効にするだけでは、走りながら話しかけたときに走りモーションと足音（アニメーションイベント）が続いてしまうため、速度を0にする`StopMotion()`も呼ぶ（7.3）。さらに`CharacterController.Move(Vector3.zero)`を1回呼んで、`CharacterController.velocity`も0にする。`ThirdPersonController.Move()`はこの値を出発点に減速するため、残っていると操作に戻った直後に数フレームぶん前へ滑ってしまう。
 
 ## 4.2 会話の進み方
 
