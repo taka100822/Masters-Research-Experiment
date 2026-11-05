@@ -17,7 +17,8 @@ public static class DialogueSheetImporter
 
     private const string DialogueRoot = "Assets/Resources/dialogue";
     private static readonly string[] Folders = { "S1", "S2", "Tutorial" };
-    private static readonly string[] Actions = { "", "topic:1", "topic:2" };
+    // 話題は1人4つ（README 5.3）
+    private static readonly string[] Actions = { "", "topic:1", "topic:2", "topic:3", "topic:4" };
 
     // DialogueDatabase.LoadCSVが読む形式（README 4.4）。allowInputは使っていないので常に0
     private const string Header = "id,text,nextId,choiceA,choiceA_next,choiceB,choiceB_next,allowInput,action";
@@ -195,7 +196,7 @@ public static class DialogueSheetImporter
             CheckChoice(n[5], n[6], "choiceB", k, ids, Warn);
 
             if (System.Array.IndexOf(Actions, n[7]) < 0)
-                Warn(k, "action「" + n[7] + "」は使えません（空・topic:1・topic:2）");
+                Warn(k, "action「" + n[7] + "」は使えません（空・topic:1〜topic:4）");
         }
         return ok;
     }
