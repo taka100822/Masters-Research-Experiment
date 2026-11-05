@@ -11,6 +11,7 @@ public static class JapaneseLineBreaker
     private const char ZeroWidthSpace = '​';
     private const string SentenceEnders = "。！？!?";
     private const string ClosingBrackets = "」』）)";
+    private const char Comma = '、';
 
     private static Dictionary<string, Dictionary<string, int>> model;
     private static double baseScore;
@@ -113,7 +114,46 @@ public static class JapaneseLineBreaker
             i = breakAt;
         }
 
+        text = BreakAfterCommas(text, target, maxLines);
         return Format(text);
+    }
+
+    // 1行に収まらず窓の端で折り返される文は、読点「、」の後ろで改行する（README 3.4）
+    // 後ろの読点から順に試し、行数が増えない（＝読点から後ろが1行に収まる）ときだけ改行する
+    private static string BreakAfterCommas(string text, TMP_Text target, int maxLines)
+    {
+        int lines = target.GetTextInfo(Format(text)).lineCount;
+        if (lines <= 1 || lines > maxLines)
+            return text;
+
+        bool changed = true;
+        while (changed)
+        {
+            changed = false;
+            for (int i = text.Length - 2; i >= 0; i--)
+            {
+                if (text[i] != Comma || IsInsideTag(text, i))
+                    continue;
+                char next = text[i + 1];
+                if (next == '\n' || next == '\r')
+                    continue;
+
+                string candidate = text.Insert(i + 1, "\n");
+                if (target.GetTextInfo(Format(candidate)).lineCount <= lines)
+                {
+                    text = candidate;
+                    changed = true;
+                    break;
+                }
+            }
+        }
+        return text;
+    }
+
+    private static bool IsInsideTag(string text, int index)
+    {
+        int open = text.LastIndexOf('<', index);
+        return open >= 0 && text.IndexOf('>', open) > index;
     }
 
     private static void AppendPhrases(StringBuilder result, StringBuilder plain)
