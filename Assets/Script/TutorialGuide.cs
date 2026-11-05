@@ -26,6 +26,8 @@ public class TutorialGuide : MonoBehaviour
     [Header("進め方")]
     [Tooltip("1つ目のやること（歩く）を終えるのに歩く距離（m）")]
     [SerializeField] private float walkDistance = 3f;
+    [Tooltip("1つ目のやることで、Shiftを押しながら走る距離（m）")]
+    [SerializeField] private float runDistance = 2f;
     [Tooltip("できたことを見せてから次へ進むまでの秒数（実時間）")]
     [SerializeField] private float advanceDelay = 1f;
     [Tooltip("札の高さの最小値。文が長いときは行数に合わせて伸びる")]
@@ -46,6 +48,8 @@ public class TutorialGuide : MonoBehaviour
     private Transform player;
     private Vector3 lastPlayerPosition;
     private float walked;
+    private float ran;
+    private StarterAssetsInputs playerInputs;
 
     // 今の会話の相手と、その会話で選択肢を決めた・AIの返事を受けた回数
     private string dialogueNpc;
@@ -82,6 +86,7 @@ public class TutorialGuide : MonoBehaviour
         {
             player = controller.transform;
             lastPlayerPosition = player.position;
+            playerInputs = controller.GetComponent<StarterAssetsInputs>();
         }
 
         if (guidePanel != null)
@@ -110,7 +115,11 @@ public class TutorialGuide : MonoBehaviour
             walked += d.magnitude;
             lastPlayerPosition = player.position;
 
-            if (walked >= walkDistance)
+            // Shift（StarterAssetsの走る入力）を押している間に動いた分を、走った距離として数える（README 2.4）
+            if (playerInputs != null && playerInputs.sprint)
+                ran += d.magnitude;
+
+            if (walked >= walkDistance && ran >= runDistance)
                 Complete();
         }
         else if (step == LastStep && waitingForStart && Keyboard.current.enterKey.wasPressedThisFrame)
@@ -123,16 +132,23 @@ public class TutorialGuide : MonoBehaviour
     // DialogueManagerから呼ぶ
     // =========================
 
-    // クリスは4の札が出るまで話しかけられない（README 2.4）
+    // 1（歩く・走る）を終えるまでは誰とも、クリスは4の札が出るまで話しかけられない（README 2.4）
     public bool CanTalkTo(string npcId)
     {
+        if (step == 1)
+            return false;
         return npcId != secondNpcId || step >= 4;
     }
 
-    // 話しかけられない相手に近づいたときの案内の札の文。4より前は、次に話す相手がいつもケビン
+    // 話しかけられない相手に近づいたときの案内の札の文
+    // 1の間は走る練習を促す。2・3の間は、次に話す相手がいつもケビン
     public string TalkBlockedHint()
     {
-        if (talkBlockedHint == null)
+        if (step == 1)
+            return "先に " + Key("Shift") + " で走ってみましょう";
+
+        // Play中に再コンパイルすると、nullが""で戻るので両方見る
+        if (string.IsNullOrEmpty(talkBlockedHint))
             talkBlockedHint = "先に" + NpcName(firstNpcId, "ケビン") + "と話しましょう";
         return talkBlockedHint;
     }
@@ -212,7 +228,7 @@ public class TutorialGuide : MonoBehaviour
         switch (n)
         {
             case 1:
-                return Key("W") + Key("A") + Key("S") + Key("D") + " で歩いてみましょう。\nマウスで見回せます";
+                return Key("W") + Key("A") + Key("S") + Key("D") + " で歩いてみましょう。\n" + Key("Shift") + " を押しながら歩くと走れます。\nマウスで見回せます";
             case 2:
                 // 2回目の簡易版では、1回目と話し方が変わることを先に知らせる（「条件」とは言わない。README 2.4）
                 return (steps == ShortSteps ? "今回は、村人との話し方が前回と違います。\n" : "右上の地図の白い丸が村人です。\n")

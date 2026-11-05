@@ -19,8 +19,8 @@ public static class TutorialSceneBuilder
     private const string GroundMaterialPath = "Assets/Material/TutorialGround.mat";
     private const string MinimapImagePath = "Assets/Texture/minimap_tutorial.png";
 
-    private const float AreaSize = 30f;      // 歩ける範囲（一辺のm）
-    private const float GroundSize = 40f;    // 地面とミニマップの地図の大きさ（一辺のm）
+    private const float AreaSize = 50f;      // 歩ける範囲（一辺のm）。案内役を離して置くため広め（README 2.4）
+    private const float GroundSize = 60f;    // 地面とミニマップの地図の大きさ（一辺のm）
     private const float WallHeight = 6f;
 
     private static readonly Color GroundColor = new Color(0.42f, 0.62f, 0.32f);
@@ -28,8 +28,9 @@ public static class TutorialSceneBuilder
     // 案内役（README 2.4）。MainSceneのNPC001・NPC002を作り替える
     private static readonly (string sourceId, string id, string name, Vector2 offset)[] Guides =
     {
-        ("NPC001", "TUT001", "案内人ケビン", new Vector2(-3f, 6f)),   // offset：プレイヤーから見て（右, 前）m
-        ("NPC002", "TUT002", "旅人クリス", new Vector2(5f, 11f)),
+        // offset：プレイヤーから見て（右, 前）m。ミニマップに映るよう、ケビンはスタートから・クリスはケビンから前後左右14m以内
+        ("NPC001", "TUT001", "案内人ケビン", new Vector2(-4f, 12f)),
+        ("NPC002", "TUT002", "旅人クリス", new Vector2(8f, 24f)),
     };
 
     [MenuItem(MenuPath)]
