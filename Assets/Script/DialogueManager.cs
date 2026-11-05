@@ -641,7 +641,8 @@ public class DialogueManager : MonoBehaviour
         if (inputHeaderText != null)
             inputHeaderText.text = (currentNPC != null ? currentNPC.DisplayName : "") + "に話しかける";
 
-        SetKeyGuide("入力したら「送信」を押してください");
+        // 後半は小さく出す（Ctrl+Enterでも送れることの案内。README 3.3）
+        SetKeyGuide("入力したら「送信」を押してください　<size=80%>" + Key("Ctrl") + "+" + Key("Enter") + " でも送信できます</size>");
     }
 
     // 「会話をやめる」ボタン（README 1.8・3.3）。書きかけの文章は捨てて会話を閉じる
@@ -659,8 +660,8 @@ public class DialogueManager : MonoBehaviour
         CloseDialogue("end=quit_button");
     }
 
-    // Enterでは送信しない（IMEの変換中のEnterで誤送信しないため。README 4.1）。
-    // 代わりに入力欄を選び直し、文字があれば「送信」を目立たせる（README 3.3）
+    // Enterだけでは送信しない（IMEの変換中のEnterで誤送信しないため。README 4.1）。
+    // 代わりに入力欄を選び直し、文字があれば「送信」を目立たせる。Ctrlを押しながらなら送信する（README 3.3）
     private void HandleTypingInput()
     {
         if (!Keyboard.current.enterKey.wasPressedThisFrame)
@@ -673,6 +674,14 @@ public class DialogueManager : MonoBehaviour
         // 変換を確定するEnterは無視する（このフレームか1つ前に変換中の文字があった）
         if (imeComposing || Time.frameCount - lastImeCompositionFrame <= 1)
             return;
+
+        // Ctrl+Enterは「送信」と同じ。空欄のときは何もしない（README 3.3）
+        if (Keyboard.current.ctrlKey.isPressed)
+        {
+            if (!string.IsNullOrWhiteSpace(inputField.text))
+                Send("ctrl_enter");
+            return;
+        }
 
         StopEnterNudge();
         enterNudge = StartCoroutine(EnterNudge());
@@ -729,14 +738,20 @@ public class DialogueManager : MonoBehaviour
 
     public void OnClickSend()
     {
+        Send("button");
+    }
+
+    // via：送り方（button／ctrl_enter）。free_input_submitのdetailに書く（README 6.3）
+    private void Send(string via)
+    {
         StopEnterNudge();
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
 
-        SubmitTypedText();
+        SubmitTypedText(via);
     }
 
-    private async void SubmitTypedText()
+    private async void SubmitTypedText(string via)
     {
         string text = inputField.text;
 
@@ -745,7 +760,7 @@ public class DialogueManager : MonoBehaviour
 
         string npcId = CurrentNpcId;
         int nodeId = currentNodeId;
-        ExperimentLogger.Log("free_input_submit", npcId: npcId, nodeId: nodeId, playerInput: text);
+        ExperimentLogger.Log("free_input_submit", npcId: npcId, nodeId: nodeId, playerInput: text, detail: "via=" + via);
 
         PromptData prompt = LoadPromptData(currentNPC, out string promptPath);
         if (prompt == null)

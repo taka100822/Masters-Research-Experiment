@@ -449,7 +449,7 @@ Canvas（Screen Space Overlay）
 |---|---|
 | `InDialogue` | `[Enter] 次へ`（`nextId=-1`のノードでは`[Enter] 閉じる`） |
 | `InChoice` | `[↑][↓] 選ぶ　[Enter] 決定` |
-| `InTyping` | `入力したら「送信」を押してください` |
+| `InTyping` | `入力したら「送信」を押してください　[Ctrl]+[Enter] でも送信できます`（後半は本文の80%の大きさ。`[Ctrl]`・`[Enter]`は真鍮色） |
 | AIの返答待ち | `返事を待っています…` |
 
 **自由入力の窓**（`InputPanel`。条件Bだけ）
@@ -465,8 +465,9 @@ Canvas（Screen Space Overlay）
 ```
 
 * 会話窓の上（画面下から230px、看板にかからない位置）に、会話窓と同じ幅960×高さ104で出す。会話窓（直前のセリフ）は表示したまま。入力欄の幅は「会話をやめる」の分だけ縮めてある（`InputField`の`SizeDelta.x`＝-368）
-* **送信**（`SendButton`）：真鍮の地。入力欄が空（空白だけを含む）の間は押せない。Enterでは送らない（4.1）
-* **Enterを押したとき**：送らない代わりに、次のフレームで入力欄を選び直し、カーソルを文の最後に置く（入力欄は1行なので、Enterで選択が外れて続けて打てなくなるため）。書いた文章は消さない。入力欄に文字があるときは、「送信」の地を漆喰色に向けて明るくして戻し（0.5秒）、操作案内`入力したら「送信」を押してください`を1秒間だけ真鍮色にする。空欄のときは選び直すだけ
+* **送信**（`SendButton`）：真鍮の地。入力欄が空（空白だけを含む）の間は押せない。Enterだけでは送らない（4.1）
+* **Ctrl+Enterで送信**：`Ctrl`（左右どちらでも）を押しながらEnterを押すと、「送信」を押したのと同じく送る。入力欄が空（空白だけ）のとき・AIの返事を待っている間（入力の窓が隠れている間）・IMEの変換を確定するEnter（下の判定と同じ）では何もしない。送ったときはEnterの合図（下）は出さない。変換中に誤って送らないよう`Ctrl`を条件にしているので、Enterだけでの送信は今まで通りしない
+* **Enterを押したとき**（`Ctrl`を押していないとき）：送らない代わりに、次のフレームで入力欄を選び直し、カーソルを文の最後に置く（入力欄は1行なので、Enterで選択が外れて続けて打てなくなるため）。書いた文章は消さない。入力欄に文字があるときは、「送信」の地を漆喰色に向けて明るくして戻し（0.5秒）、操作案内`入力したら「送信」を押してください`を1秒間だけ真鍮色にする。空欄のときは選び直すだけ
   * AIの返事を待っている間（入力の窓が隠れている間）は、Enterを押しても何もしない（`InTyping`のままだが、合図を出さない）
   * IMEの変換を確定するEnterでは何もしない：Enterを押したフレームか、その1つ前のフレームで変換中の文字があれば、確定とみなす（入力はInput Systemだけなので、`Keyboard.current.onIMECompositionChange`で変換中の文字を覚えておく）
   * ログには書かない（6.3）
@@ -475,7 +476,7 @@ Canvas（Screen Space Overlay）
 
 **話しかけ案内**（`TalkHint`）：近くのNPCがいると、画面下中央（下から48px）に樫色の小さな札で`[Enter] 薬師ティムと話す`と出す（近くのNPCの名前を入れる。文字は子の`TalkHintText`）。NPC頭上の吹き出し（3.5）も同時に出る。会話窓が出ている間は出さない。チュートリアルで、まだ話しかけられない相手（4の札より前のクリス）のときは`先に案内人ケビンと話しましょう`を出し、Enterで会話を始めない（2.4）。
 
-**実装**：`DialogueManager`のInspectorの「Dialogue UI Style」に`keyGuideText`・`talkHintText`・`inputHeaderText`・`choiceRows`・`sendButton`（未設定でも動く）。操作案内の切り替えは`SetKeyGuide`、選択肢の見た目は`UpdateChoiceUI`、送信ボタンの有効・無効は`UpdateSendButton`。自由入力中のEnterの合図は`HandleTypingInput`→`EnterNudge`（「送信」・「会話をやめる」を押したときは`StopEnterNudge`で色を戻す）。▼の揺れは`UIBob`（`Time.unscaledTime`）。
+**実装**：`DialogueManager`のInspectorの「Dialogue UI Style」に`keyGuideText`・`talkHintText`・`inputHeaderText`・`choiceRows`・`sendButton`（未設定でも動く）。操作案内の切り替えは`SetKeyGuide`、選択肢の見た目は`UpdateChoiceUI`、送信ボタンの有効・無効は`UpdateSendButton`。自由入力中のEnterの合図は`HandleTypingInput`→`EnterNudge`（「送信」・「会話をやめる」を押したときは`StopEnterNudge`で色を戻す）。`Ctrl`を押しながらのEnterは`HandleTypingInput`から`OnClickSend`と同じ送信へ進む。▼の揺れは`UIBob`（`Time.unscaledTime`）。
 
 ## 3.4 会話の本文の改行
 
@@ -619,7 +620,7 @@ TextMeshProは日本語を1文字ごとにどこでも折り返すので、そ�
 | `FreeMove` | 探索中。移動・カメラ操作ができる。近くにNPCがいればEnterで話しかけられる。Qで設定パネル |
 | `InDialogue` | 会話中（選択肢なし）。Enterで次へ（条件Bでは自由入力へ） |
 | `InChoice` | 選択肢を選んでいる。↑↓で移動、Enterで決定 |
-| `InTyping` | 自由入力中。送信はボタンのみ（IME変換中のEnterで誤送信しないよう、Enterでは送らない）。「会話をやめる」ボタンで会話を閉じる（`FreeMove`）。AIの返答待ちの間もこの状態。条件Bだけ |
+| `InTyping` | 自由入力中。送信はボタンか`Ctrl+Enter`（IME変換中のEnterで誤送信しないよう、Enterだけでは送らない）。「会話をやめる」ボタンで会話を閉じる（`FreeMove`）。AIの返答待ちの間もこの状態。条件Bだけ |
 | `Ended` | 時間切れ後のアンケート画面・おわりの画面。操作不可（ボタンだけ押せる） |
 | `InSettings` | 設定パネル表示中。時間停止 |
 
@@ -958,7 +959,7 @@ id, text, nextId, choiceA, choiceA_next, choiceB, choiceB_next, allowInput, acti
 | `npc_line` | NPCのセリフが表示された | NPC ID・ノードID・セリフ |
 | `topic_heard` | 話題を聞いた（`topic:`のノードを表示した） | NPC ID・ノードID・`detail`に話題番号（`topic`）、それまでに聞いた話題の数（`topics_heard`、同じ話題を2回聞いても1つ）、話しかけたNPCの人数（`npcs_talked`） |
 | `choice_select` | 選択肢を決定した | NPC ID・ノードID・選択肢の文・何番目か（条件Aだけ） |
-| `free_input_submit` | 自由入力を送信した | NPC ID・ノードID・入力した文章 |
+| `free_input_submit` | 自由入力を送信した | NPC ID・ノードID・入力した文章・`detail`に送り方（`via=button`／`via=ctrl_enter`） |
 | `ai_response` | AIの返答が表示された | NPC ID・ノードID・返答・応答時間（ミリ秒）・エラーかどうか・プロンプトの識別子・返事のモデル名 |
 | `dialogue_end` | 会話を閉じた | NPC ID・会話時間・この会話での選択回数・自由入力回数。「会話をやめる」で閉じたときは`detail`に`end=quit_button` |
 | `time_up` | 3分たった | `detail`にそのときの状態（`state=InChoice`など） |
