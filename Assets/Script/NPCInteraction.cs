@@ -41,9 +41,7 @@ public class NPCInteraction : MonoBehaviour
     {
         homeYaw = transform.eulerAngles.y;
 
-        var playerObject = GameObject.FindWithTag("Player");
-        if (playerObject != null)
-            player = playerObject.transform;
+        player = FindPlayer();
 
         var npc = GetComponent<NPCDialogue>();
         if (nameLabel != null && npc != null)
@@ -62,6 +60,24 @@ public class NPCInteraction : MonoBehaviour
 
             bubbleUI.SetActive(false);
         }
+    }
+
+    // MainScene では空の親 Player と歩くキャラ PlayerArmature の両方に Player タグが付いている。
+    // FindWithTag はどちらを返すか決まっておらず、ビルドでは動かない親が返ることがあるので、
+    // CharacterController を持つ方（実際に歩くキャラ）を選ぶ
+    private static Transform FindPlayer()
+    {
+        GameObject fallback = null;
+        foreach (var candidate in GameObject.FindGameObjectsWithTag("Player"))
+        {
+            if (candidate.GetComponent<CharacterController>() != null)
+                return candidate.transform;
+
+            if (fallback == null)
+                fallback = candidate;
+        }
+
+        return fallback != null ? fallback.transform : null;
     }
 
     // 近くにいる間はプレイヤーの方へ、離れたら元の向きへ、水平方向だけ回す
